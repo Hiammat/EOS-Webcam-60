@@ -20,11 +20,11 @@ from typing import Callable, Optional
 
 import cv2
 import numpy as np
-import pyvirtualcam
 
 from .canon_eos import CameraPropsState, CanonEOSCamera
 from .interpolator import FrameInterpolator, InterpMode
 from .ptp_transport import PTPError, WinUSBDriverError
+from .virtual_cam import VirtualCamera
 
 logger = logging.getLogger(__name__)
 
@@ -402,7 +402,7 @@ class CapturePipeline:
 
     def _output_loop(self) -> None:
         """Dedicated 60.0 Hz frame synthesizer, preview feeder (30 Hz), and virtual camera sender."""
-        vcam: Optional[pyvirtualcam.Camera] = None
+        vcam: Optional[VirtualCamera] = None
         vcam_dims: tuple[int, int] = (0, 0)
         last_telemetry = 0.0
         last_preview = 0.0
@@ -425,11 +425,10 @@ class CapturePipeline:
                             pass
                         vcam = None
                     try:
-                        vcam = pyvirtualcam.Camera(
+                        vcam = VirtualCamera(
                             width=cur_dims[0],
                             height=cur_dims[1],
                             fps=target_fps,
-                            fmt=pyvirtualcam.PixelFormat.BGR,
                         )
                         vcam_dims = cur_dims
                         self._vcam_active = True

@@ -2,7 +2,6 @@
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$python = Join-Path $repoRoot ".venv\Scripts\python.exe"
 $pyinstaller = Join-Path $repoRoot ".venv\Scripts\pyinstaller.exe"
 
 if (-not (Test-Path $pyinstaller)) {
@@ -20,9 +19,10 @@ try {
         --windowed `
         --name "EOS-Webcam-60" `
         --paths "src" `
+        --add-data "LICENSE;." `
+        --add-data "THIRD_PARTY_LICENSES.md;." `
         --collect-binaries "libusb_package" `
         --collect-data "libusb_package" `
-        --collect-all "pyvirtualcam" `
         --exclude-module "PySide6.QtWebEngineCore" `
         --exclude-module "PySide6.QtWebEngineWidgets" `
         --exclude-module "PySide6.QtWebEngineQuick" `
