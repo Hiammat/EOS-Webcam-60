@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "EOS-Webcam-60"
+version = "0.3.0"
+description = "100% open-source Canon EOS USB Live View to 60 FPS Virtual Webcam (Discord, Meet, Zoom, OBS)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = [
+    "pyusb>=1.2.1",
+    "libusb-package>=1.0.26.2",
+    "numpy>=1.26.0",
+    "opencv-python>=4.10.0",
+    "pyvirtualcam>=0.11.1",
+    "PySide6>=6.7.0",
+]
+
+[project.optional-dependencies]
+ai = ["onnxruntime-directml>=1.19.0"]
+build = ["pyinstaller>=6.10.0"]
+
+[project.scripts]
+EOS-Webcam-60 = "eos_webcam_60.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
