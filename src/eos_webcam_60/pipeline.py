@@ -1,7 +1,8 @@
-"""Decoupled 3-thread Canon EOS capture pipeline, async optical flow, and 60 FPS virtual webcam.
+"""Decoupled 3-thread Canon EOS capture pipeline, FSR 1.0 RCAS upscaler, async flow, and 60 FPS virtual cam.
 
 Threads:
-1. EOS-Capture:  Polls Canon USB Live View (0x9153) at max USB 2.0 speed (~22-25 real FPS).
+1. EOS-Capture:  Polls Canon USB Live View (0x9153) at max USB 2.0 speed (~30 real FPS),
+                 applies crop/rotate/zoom/pan, FSR 1.0 RCAS upscaling, and color grading.
 2. EOS-Flow:     Precomputes DIS Optical Flow asynchronously (~2ms CPU) on each new USB frame.
 3. EOS-Output60: Dedicated 60.0 Hz pacer sending smooth 60 FPS frames to OBS Virtual Camera
                  (never stalled by USB I/O or optical flow computation).
@@ -24,6 +25,12 @@ import numpy as np
 from .canon_eos import CameraPropsState, CanonEOSCamera
 from .interpolator import FrameInterpolator, InterpMode
 from .ptp_transport import PTPError, WinUSBDriverError
+from .upscaler import (
+    UpscalerMode,
+    apply_color_grading,
+    apply_preview_overlays,
+    upscale_frame,
+)
 from .virtual_cam import VirtualCamera
 
 logger = logging.getLogger(__name__)
@@ -37,14 +44,24 @@ class PipelineSettings:
     height: int = 720
     target_fps: int = 60
     mode: InterpMode = "optical_flow"
+    upscaler: UpscalerMode = "fsr"
+    fsr_sharpness: float = 0.55  # 0.0 .. 1.0
     mirror: bool = True
     crop_16_9: bool = True
+    rotation: int = 0  # 0, 90, 180, 270
     zoom: float = 1.0
+    pan_x: float = 0.0  # -1.0 .. +1.0
+    pan_y: float = 0.0  # -1.0 .. +1.0
     brightness: int = 0  # -40 .. +40
     contrast: float = 1.0  # 0.7 .. 1.4
+    saturation: float = 1.0  # 0.4 .. 1.6
+    warmth: int = 0  # -30 .. +30
     keep_lcd_on: bool = False
     auto_reconnect: bool = True
     demo_mode: bool = False
+    privacy_paused: bool = False
+    focus_peaking: bool = False  # local preview only
+    rule_of_thirds: bool = False  # local preview only
 
 
 @dataclass
@@ -61,11 +78,12 @@ class TelemetrySnapshot:
     status_text: str = "Waiting for camera..."
     driver_hint: bool = False
     ai_status: str = ""
+    privacy_paused: bool = False
     camera_props: Optional[CameraPropsState] = None
 
 
 class CapturePipeline:
-    """Coordinates USB Live View capture, async optical flow, and 60 FPS virtual camera output."""
+    """Coordinates USB Live View capture, FSR upscaling, async optical flow, and 60 FPS virtual cam."""
 
     def __init__(
         self,
@@ -88,22 +106,22 @@ class CapturePipeline:
         self._flow_thread: Optional[threading.Thread] = None
         self._output_thread: Optional[threading.Thread] = None
 
-        # Shared frame pair protected by a lightweight lock
         self._frame_lock = threading.Lock()
         self._prev_frame: Optional[np.ndarray] = None
         self._curr_frame: Optional[np.ndarray] = None
         self._prev_ts: float = 0.0
         self._curr_ts: float = 0.0
         self._pair_id: int = 0
-        self._avg_usb_interval: float = 1.0 / 23.0
+        self._avg_usb_interval: float = 1.0 / 30.0
 
-        # Telemetry state
         self._usb_times: deque[float] = deque(maxlen=60)
         self._out_times: deque[float] = deque(maxlen=120)
         self._status_text = "Ready"
         self._driver_hint = False
         self._vcam_device = "Inactive"
         self._vcam_active = False
+        self._privacy_cache_dims: tuple[int, int] = (0, 0)
+        self._privacy_cache_frame: Optional[np.ndarray] = None
 
     @property
     def camera(self) -> CanonEOSCamera:
@@ -165,17 +183,31 @@ class CapturePipeline:
         self._emit_telemetry()
 
     def set_virtual_camera(self, enabled: bool) -> None:
-        """Toggle virtual webcam output (OBS Virtual Camera / UnityCapture)."""
+        """Toggle virtual webcam output (OBS Virtual Camera)."""
         if enabled:
             self._vcam_desired.set()
         else:
             self._vcam_desired.clear()
 
     def _preprocess_frame(self, bgr: np.ndarray) -> np.ndarray:
-        """Apply 16:9 crop, digital zoom, mirror, brightness/contrast, and resize."""
+        """Apply rotation, 16:9 crop, digital zoom + pan/tilt, FSR 1.0 RCAS upscale, mirror, and color."""
         s = self.settings
-        h, w = bgr.shape[:2]
 
+        # 1. Rotation (0 / 90 / 180 / 270)
+        rot = s.rotation % 360
+        if rot == 90:
+            bgr = cv2.rotate(bgr, cv2.ROTATE_90_CLOCKWISE)
+        elif rot == 180:
+            bgr = cv2.rotate(bgr, cv2.ROTATE_180)
+        elif rot == 270:
+            bgr = cv2.rotate(bgr, cv2.ROTATE_90_COUNTERCLOCKWISE)
+
+        # 2. Horizontal mirror before pan so pan direction matches the user's screen
+        if s.mirror:
+            bgr = cv2.flip(bgr, 1)
+
+        # 3. Auto 16:9 crop
+        h, w = bgr.shape[:2]
         if s.crop_16_9:
             target_aspect = s.width / float(s.height)
             cur_aspect = w / float(h)
@@ -188,23 +220,36 @@ class CapturePipeline:
                 x0 = max(0, (w - new_w) // 2)
                 bgr = bgr[:, x0 : x0 + new_w]
 
+        # 4. Digital zoom + Pan/Tilt
         if s.zoom > 1.01:
             zh, zw = bgr.shape[:2]
             cw = max(64, int(zw / s.zoom))
             ch = max(36, int(zh / s.zoom))
-            x0 = (zw - cw) // 2
-            y0 = (zh - ch) // 2
-            bgr = bgr[y0 : y0 + ch, x0 : x0 + cw]
+            max_dx = (zw - cw) // 2
+            max_dy = (zh - ch) // 2
+            cx = (zw - cw) // 2 + int(round(max(-1.0, min(1.0, s.pan_x)) * max_dx))
+            cy = (zh - ch) // 2 + int(round(max(-1.0, min(1.0, s.pan_y)) * max_dy))
+            cx = max(0, min(zw - cw, cx))
+            cy = max(0, min(zh - ch, cy))
+            bgr = bgr[cy : cy + ch, cx : cx + cw]
 
-        if bgr.shape[1] != s.width or bgr.shape[0] != s.height:
-            interp = cv2.INTER_LINEAR if bgr.shape[1] < s.width else cv2.INTER_AREA
-            bgr = cv2.resize(bgr, (s.width, s.height), interpolation=interp)
+        # 5. Spatial upscaling (Bilinear / Lanczos / FSR 1.0 RCAS)
+        bgr = upscale_frame(
+            bgr,
+            target_w=s.width,
+            target_h=s.height,
+            mode=s.upscaler,
+            fsr_sharpness=s.fsr_sharpness,
+        )
 
-        if s.mirror:
-            bgr = cv2.flip(bgr, 1)
-
-        if s.brightness != 0 or abs(s.contrast - 1.0) > 0.02:
-            bgr = cv2.convertScaleAbs(bgr, alpha=s.contrast, beta=s.brightness)
+        # 6. Lightweight CPU color grading (brightness, contrast, warmth, saturation)
+        bgr = apply_color_grading(
+            bgr,
+            brightness=s.brightness,
+            contrast=s.contrast,
+            saturation=s.saturation,
+            warmth=s.warmth,
+        )
 
         return bgr
 
@@ -231,8 +276,8 @@ class CapturePipeline:
             self._flow_wakeup.wait(timeout=0.1)
             self._flow_wakeup.clear()
 
-            if not self._running.is_set():
-                break
+            if not self._running.is_set() or self.settings.privacy_paused:
+                continue
 
             mode = self.settings.mode
             if mode not in ("optical_flow", "ai_directml"):
@@ -255,7 +300,7 @@ class CapturePipeline:
                 logger.debug("Optical flow precompute skipped: %s", exc)
 
     def _generate_demo_frame(self, t_now: float) -> np.ndarray:
-        """Generate a 24 FPS simulated Canon 1100D feed to verify 60 FPS smoothing."""
+        """Generate a 24 FPS simulated Canon 1100D feed to verify 60 FPS & FSR sharpness."""
         w, h = 1056, 704
         frame = np.zeros((h, w, 3), dtype=np.uint8)
         frame[:, :] = (28, 26, 24)
@@ -286,10 +331,10 @@ class CapturePipeline:
         )
         cv2.putText(
             frame,
-            "Connect your Canon EOS camera via USB and uncheck Test Signal",
+            "Connect your Canon EOS camera via USB and disable Test Signal in Settings",
             (70, 140),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.68,
+            0.64,
             (170, 185, 200),
             1,
             cv2.LINE_AA,
@@ -349,6 +394,13 @@ class CapturePipeline:
                 if jpeg is None:
                     time.sleep(0.002)
                     continue
+                # Even while privacy-paused, keep pulling EVF & KeepDeviceOn so the
+                # camera stays awake and resumes instantly without delay.
+                if self.settings.privacy_paused:
+                    consecutive_errors = 0
+                    with self._frame_lock:
+                        self._usb_times.append(time.perf_counter())
+                    continue
                 arr = np.frombuffer(jpeg, dtype=np.uint8)
                 bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
                 if bgr is not None:
@@ -376,14 +428,14 @@ class CapturePipeline:
     def _make_standby_frame(self) -> np.ndarray:
         """Render a clean dark standby card when no camera frame is available yet."""
         w, h = self.settings.width, self.settings.height
-        frame = np.full((h, w, 3), (22, 24, 30), dtype=np.uint8)
+        frame = np.full((h, w, 3), (18, 20, 26), dtype=np.uint8)
         cv2.putText(
             frame,
             "EOS WEBCAM 60",
-            (w // 2 - 210, h // 2 - 24),
+            (w // 2 - 190, h // 2 - 20),
             cv2.FONT_HERSHEY_SIMPLEX,
-            1.4,
-            (230, 235, 245),
+            1.35,
+            (230, 236, 245),
             2,
             cv2.LINE_AA,
         )
@@ -393,11 +445,46 @@ class CapturePipeline:
             msg,
             (max(40, w // 2 - len(msg) * 6), h // 2 + 28),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
-            (150, 170, 195),
+            0.62,
+            (140, 158, 184),
             1,
             cv2.LINE_AA,
         )
+        return frame
+
+    def _get_privacy_frame(self, w: int, h: int) -> np.ndarray:
+        """Return a cached sleek dark Privacy Pause card."""
+        if self._privacy_cache_frame is not None and self._privacy_cache_dims == (w, h):
+            return self._privacy_cache_frame
+
+        frame = np.full((h, w, 3), (15, 18, 25), dtype=np.uint8)
+        cx, cy = w // 2, h // 2
+        # Minimalist pause icon ring
+        cv2.circle(frame, (cx, cy - 38), 42, (59, 130, 246), 2, cv2.LINE_AA)
+        cv2.rectangle(frame, (cx - 14, cy - 54), (cx - 5, cy - 22), (226, 232, 240), -1)
+        cv2.rectangle(frame, (cx + 5, cy - 54), (cx + 14, cy - 22), (226, 232, 240), -1)
+        cv2.putText(
+            frame,
+            "CAMERA PAUSED",
+            (cx - 145, cy + 44),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1.05,
+            (236, 240, 248),
+            2,
+            cv2.LINE_AA,
+        )
+        cv2.putText(
+            frame,
+            "EOS Webcam 60  ·  Privacy Mode",
+            (cx - 140, cy + 80),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.58,
+            (130, 148, 175),
+            1,
+            cv2.LINE_AA,
+        )
+        self._privacy_cache_dims = (w, h)
+        self._privacy_cache_frame = frame
         return frame
 
     def _output_loop(self) -> None:
@@ -414,7 +501,6 @@ class CapturePipeline:
                 frame_period = 1.0 / float(target_fps)
                 now = time.perf_counter()
 
-                # Manage virtual camera lifecycle cleanly
                 want_vcam = self._vcam_desired.is_set()
                 cur_dims = (self.settings.width, self.settings.height)
                 if want_vcam and (vcam is None or vcam_dims != cur_dims):
@@ -454,25 +540,27 @@ class CapturePipeline:
                     self._vcam_active = False
                     self._vcam_device = "Inactive"
 
-                # Grab latest pair from capture thread
-                with self._frame_lock:
-                    prev_f = self._prev_frame
-                    curr_f = self._curr_frame
-                    curr_ts = self._curr_ts
-                    pair_id = self._pair_id
-                    avg_dt = self._avg_usb_interval
-
-                if curr_f is None:
-                    out_frame = self._make_standby_frame()
+                if self.settings.privacy_paused:
+                    out_frame = self._get_privacy_frame(*cur_dims)
                 else:
-                    elapsed = max(0.0, now - curr_ts)
-                    t = min(1.0, elapsed / max(0.012, avg_dt))
-                    out_frame = self._interpolator.synthesize(prev_f, curr_f, t, pair_id)
+                    with self._frame_lock:
+                        prev_f = self._prev_frame
+                        curr_f = self._curr_frame
+                        curr_ts = self._curr_ts
+                        pair_id = self._pair_id
+                        avg_dt = self._avg_usb_interval
+
+                    if curr_f is None:
+                        out_frame = self._make_standby_frame()
+                    else:
+                        elapsed = max(0.0, now - curr_ts)
+                        t = min(1.0, elapsed / max(0.012, avg_dt))
+                        out_frame = self._interpolator.synthesize(prev_f, curr_f, t, pair_id)
 
                 if out_frame.shape[1] != cur_dims[0] or out_frame.shape[0] != cur_dims[1]:
                     out_frame = cv2.resize(out_frame, cur_dims, interpolation=cv2.INTER_LINEAR)
 
-                # Send at locked 60 FPS to OBS Virtual Camera / UnityCapture
+                # Send clean frame (never with focus peaking / grid!) to Virtual Camera
                 if vcam is not None:
                     try:
                         vcam.send(out_frame)
@@ -481,11 +569,20 @@ class CapturePipeline:
 
                 self._out_times.append(now)
 
-                # Feed Qt UI preview at a crisp 30 FPS to keep CPU overhead minimal while gaming
+                # Local Qt preview at 30 FPS (with optional Focus Peaking / Rule-of-Thirds overlays)
                 if self._on_preview_frame is not None and (now - last_preview) >= (1.0 / 30.0):
                     last_preview = now
                     try:
-                        self._on_preview_frame(out_frame)
+                        preview_bgr = out_frame
+                        if not self.settings.privacy_paused and (
+                            self.settings.focus_peaking or self.settings.rule_of_thirds
+                        ):
+                            preview_bgr = apply_preview_overlays(
+                                out_frame,
+                                focus_peaking=self.settings.focus_peaking,
+                                rule_of_thirds=self.settings.rule_of_thirds,
+                            )
+                        self._on_preview_frame(preview_bgr)
                     except Exception:
                         pass
 
@@ -493,7 +590,6 @@ class CapturePipeline:
                     last_telemetry = now
                     self._emit_telemetry()
 
-                # Hybrid sleep + short spin for accurate 60.0 FPS pacing
                 next_frame_at += frame_period
                 remaining = next_frame_at - time.perf_counter()
                 if remaining < -0.05:
@@ -542,6 +638,7 @@ class CapturePipeline:
             status_text=self._status_text,
             driver_hint=self._driver_hint,
             ai_status=self._interpolator.ai_status,
+            privacy_paused=self.settings.privacy_paused,
             camera_props=self._camera.get_props_snapshot() if self._camera.is_connected else None,
         )
 

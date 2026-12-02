@@ -46,6 +46,13 @@ https://github.com/Hiammat/EOS-Webcam-60
 - **Project:** https://github.com/pyusb/libusb-package / https://libusb.info/
 - **Modifications:** None (unmodified official wheel & binary)
 
+### 6. psutil
+- **Version:** `7.2.2`
+- **License:** BSD-3-Clause
+- **Copyright:** Giampaolo Rodola and psutil contributors
+- **Project:** https://github.com/giampaolo/psutil
+- **Modifications:** None (unmodified official wheel)
+
 ---
 
 ## Build-Time Tooling (Not Redistributed as Source Code)
@@ -82,4 +89,5 @@ https://github.com/Hiammat/EOS-Webcam-60
 ## Protocol References & Trademark Disclaimers
 
 - **USB PTP & Canon Vendor Extensions:** Implemented from scratch in Python using the standard ISO 15740 (PTP) specification and publicly documented Canon EOS vendor opcode conventions researched by the open-source **`libgphoto2`** community (https://github.com/gphoto/libgphoto2). **No `libgphoto2` code or proprietary Canon EDSDK binaries/headers are included in this repository.**
-- **Trademarks:** **Canon**, **EOS**, and **Rebel** are registered trademarks of Canon Inc. **OBS** and **OBS Studio** are trademarks of Wizards of OBS, LLC. **Discord**, **Google Meet**, **Zoom**, and **Windows** are trademarks of their respective owners. **EOS Webcam 60** is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Canon Inc. or any other trademark holder.
+- **Spatial Upscaling & RCAS:** The optional CPU **FSR 1.0 (RCAS)** sharpening mode in `upscaler.py` is an independent clean-room OpenCV/NumPy implementation inspired by the MIT-licensed **AMD FidelityFX™ FSR 1.0** Robust Contrast-Adaptive Sharpening algorithm (https://github.com/GPUOpen-Effects/FidelityFX-FSR). **No AMD binary or shader source files are redistributed.**
+- **Trademarks:** **Canon**, **EOS**, and **Rebel** are registered trademarks of Canon Inc. **AMD** and **FidelityFX** are trademarks of Advanced Micro Devices, Inc. **OBS** and **OBS Studio** are trademarks of Wizards of OBS, LLC. **Discord**, **Google Meet**, **Zoom**, and **Windows** are trademarks of their respective owners. **EOS Webcam 60** is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Canon Inc., AMD, or any other trademark holder.

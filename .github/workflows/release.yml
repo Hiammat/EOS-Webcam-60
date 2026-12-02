@@ -1,0 +1,64 @@
+name: Build & Release Windows Executable
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Create virtual environment and install dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\pip install --upgrade pip
+          .\.venv\Scripts\pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Run import, i18n, and FSR upscaler smoke tests
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "src"
+          .\.venv\Scripts\python -c "import numpy as np; from eos_webcam_60 import i18n, upscaler, presets, game_monitor, virtual_cam, canon_eos, pipeline, ui; assert set(i18n.TRANSLATIONS['en']) == set(i18n.TRANSLATIONS['it']); out = upscaler.upscale_frame(np.zeros((594,1056,3), dtype=np.uint8), 1280, 720, 'fsr', 0.55); assert out.shape == (720, 1280, 3); print('Smoke tests passed!')"
+
+      - name: Build standalone EOS-Webcam-60.exe
+        shell: pwsh
+        run: .\scripts\build_exe.ps1
+
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash "dist\EOS-Webcam-60.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  EOS-Webcam-60.exe" | Set-Content -Path "dist\EOS-Webcam-60.exe.sha256" -Encoding ascii
+          Get-Content "dist\EOS-Webcam-60.exe.sha256"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EOS-Webcam-60-win64
+          path: |
+            dist/EOS-Webcam-60.exe
+            dist/EOS-Webcam-60.exe.sha256
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/EOS-Webcam-60.exe
+            dist/EOS-Webcam-60.exe.sha256

@@ -11,10 +11,11 @@
 ## Highlights
 
 * **Zero Proprietary Canon DLLs** — Pure Python USB PTP (`pyusb` + `libusb`) tested on **Canon EOS 1100D (Rebel T3)** (~30 FPS native USB Live View → locked **60.0 FPS** output).
-* **0.00% GPU Gaming Modes** — Decoupled 3-thread pipeline (*USB Capture* / *Async DIS Optical Flow* / *60 Hz Output*) keeps your GPU completely free while gaming.
-* **Live Camera Controls** — Real-time Mode Dial, ISO, Shutter, Aperture, and White Balance sync (`0xC189` / `0xC18A`), repeatable Live View AF, and Fast/Fine manual focus.
-* **Built for Long Calls** — Automatic `KeepDeviceOn` (`0x911D`) pings (no 30-min shutoff), camera LCD off by default, USB reset recovery, and optional minimize-to-tray.
-* **Studio Dark UI (EN / IT)** — Clean 2-card inspector, dedicated Settings dialog, first-run language picker, and built-in Zadig WinUSB setup guide.
+* **0.00% GPU Gaming Modes & Auto Game-Mode** — Decoupled 3-thread pipeline (*USB Capture* / *Async DIS Flow* / *60 Hz Output*) with automatic switch to *Gaming / Eco* when a game launches.
+* **Lightweight CPU Upscaling (FSR 1.0 RCAS)** — Fast Bilinear, Sharp Lanczos, or ring-free **FSR 1.0 RCAS** contrast-adaptive sharpening (~1.5% CPU at 720p, **0.00% GPU**).
+* **Studio Framing & Camera Controls** — Real-time Mode Dial, ISO, Shutter, Aperture, White Balance, Battery badge (`0xD111`), repeatable Live View AF, Focus Peaking & Grid (local preview only), Digital Zoom + Pan/Tilt, Rotation, Color Grading, Privacy Pause card, and saveable **Presets**.
+* **Built for Long Calls** — Automatic `KeepDeviceOn` (`0x911D`), camera LCD off by default, USB reset recovery, Windows autostart, and optional minimize-to-tray.
+* **Studio Dark UI (EN / IT)** — Clean 2-card inspector, dedicated Settings dialog, first-run language picker, and built-in Zadig WinUSB guide.
 
 ---
 

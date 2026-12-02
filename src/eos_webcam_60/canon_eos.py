@@ -58,6 +58,7 @@ PROP_ISO = 0xD103
 PROP_EXPOSURE_COMP = 0xD104
 PROP_AE_MODE = 0xD105
 PROP_WHITE_BALANCE = 0xD109
+PROP_BATTERY_LEVEL = 0xD111
 PROP_EVF_OUTPUT_DEVICE = 0xD1B0
 PROP_EVF_MODE = 0xD1B1
 
@@ -273,6 +274,9 @@ class CameraPropsState:
     version: int = 0
     ae_mode_code: Optional[int] = None
     ae_mode_label: str = "Unknown"
+    battery_raw: Optional[int] = None
+    battery_label: str = ""
+    battery_low: bool = False
     iso_current: Optional[int] = None
     iso_choices: list[tuple[int, str]] = field(default_factory=list)
     shutter_current: Optional[int] = None
@@ -281,6 +285,26 @@ class CameraPropsState:
     aperture_choices: list[tuple[int, str]] = field(default_factory=list)
     wb_current: Optional[int] = None
     wb_choices: list[tuple[int, str]] = field(default_factory=list)
+
+
+def format_battery_level(raw: int) -> tuple[str, bool]:
+    """Decode Canon EOS 0xD111 BatteryLevel into (display_label, is_low)."""
+    # Canon DIGIC 4/5/6 uses 0=Empty/Critical, 1=Low, 2=Half (50%), 3=High (75%), 4=Full (100%),
+    # 5=AC/Dummy battery, while some newer bodies report 0..100 percentages.
+    if raw == 5 or raw == 0xFFFFFFFF:
+        return "AC", False
+    if raw <= 4:
+        mapping = {
+            0: ("Low!", True),
+            1: ("25%", True),
+            2: ("50%", False),
+            3: ("75%", False),
+            4: ("100%", False),
+        }
+        return mapping.get(raw, ("", False))
+    if raw <= 100:
+        return f"{raw}%", raw <= 20
+    return "", False
 
 
 @dataclass
@@ -338,6 +362,9 @@ class CanonEOSCamera:
                 version=p.version,
                 ae_mode_code=p.ae_mode_code,
                 ae_mode_label=p.ae_mode_label,
+                battery_raw=p.battery_raw,
+                battery_label=p.battery_label,
+                battery_low=p.battery_low,
                 iso_current=p.iso_current,
                 iso_choices=list(p.iso_choices),
                 shutter_current=p.shutter_current,
@@ -553,6 +580,12 @@ class CanonEOSCamera:
                     changed = True
                 elif prop == PROP_WHITE_BALANCE:
                     self._props.wb_current = val
+                    changed = True
+                elif prop == PROP_BATTERY_LEVEL:
+                    self._props.battery_raw = val
+                    lbl, low = format_battery_level(val)
+                    self._props.battery_label = lbl
+                    self._props.battery_low = low
                     changed = True
 
             elif ev_type == EC_CANON_AVAIL_LIST_CHANGED and size >= 20:
