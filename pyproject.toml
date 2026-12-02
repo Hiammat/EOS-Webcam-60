@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eos-webcam-60"
-version = "0.4.0"
+version = "0.5.0"
 description = "100% open-source Canon EOS USB Live View to 60 FPS Virtual Webcam (Discord, Meet, Zoom, OBS)"
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}

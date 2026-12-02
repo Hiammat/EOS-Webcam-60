@@ -1,4 +1,4 @@
-"""Modern dark bilingual (EN / IT) PySide6 desktop GUI for EOS Webcam 60."""
+"""Studio-grade dark bilingual (EN / IT) PySide6 desktop GUI for EOS Webcam 60."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QGridLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -37,15 +36,27 @@ from PySide6.QtWidgets import (
 from . import __app_name__, __version__
 from .canon_eos import CameraPropsState
 from .diagnostics import format_report, run_diagnostics
-from .i18n import SUPPORTED_LANGUAGES, create_flag_icon, tr
+from .i18n import (
+    SUPPORTED_LANGUAGES,
+    create_dot_icon,
+    create_flag_icon,
+    create_gear_icon,
+    tr,
+)
 from .interpolator import MODE_LABELS, InterpMode
 from .pipeline import CapturePipeline, PipelineSettings, TelemetrySnapshot
 from .zadig_helper import download_and_launch_zadig
 
-DARK_STYLESHEET = """
-QMainWindow, QDialog, QWidget {
-    background-color: #12151b;
-    color: #e8edf5;
+STUDIO_STYLESHEET = """
+QMainWindow, QDialog {
+    background-color: #0c0e13;
+    color: #e6ecf5;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 13px;
+}
+QWidget {
+    background-color: transparent;
+    color: #e6ecf5;
     font-family: "Segoe UI", sans-serif;
     font-size: 13px;
 }
@@ -54,79 +65,251 @@ QScrollArea {
     background-color: transparent;
 }
 QScrollBar:vertical {
-    background: #161a22;
-    width: 8px;
-    border-radius: 4px;
+    background: #0f1219;
+    width: 6px;
+    border-radius: 3px;
 }
 QScrollBar::handle:vertical {
-    background: #333c4f;
+    background: #2b3345;
     min-height: 28px;
-    border-radius: 4px;
+    border-radius: 3px;
 }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0px;
 }
-QGroupBox {
-    background-color: #191e27;
-    border: 1px solid #283040;
-    border-radius: 10px;
-    margin-top: 14px;
-    padding: 16px 12px 12px 12px;
+
+/* Top Studio Header */
+QFrame#headerBar {
+    background-color: #11141c;
+    border-bottom: 1px solid #1f2533;
+}
+QLabel#brandTitle {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f3f6fb;
+    letter-spacing: 0.2px;
+}
+QLabel#headerCameraPill {
+    background-color: #181d28;
+    border: 1px solid #262e40;
+    border-radius: 11px;
+    padding: 3px 10px;
+    font-size: 12px;
     font-weight: 600;
-    color: #b7c5db;
+    color: #9fb0c9;
 }
-QGroupBox::title {
-    subcontrol-origin: margin;
-    subcontrol-position: top left;
-    left: 12px;
-    top: 2px;
-    padding: 0 6px;
+QLabel#headerLabel {
+    color: #7d8ba3;
+    font-size: 12px;
+    font-weight: 600;
 }
+
+/* Studio Cards */
+QFrame#studioCard {
+    background-color: #141821;
+    border: 1px solid #222938;
+    border-radius: 12px;
+}
+QLabel#cardTitle {
+    color: #7c8ba4;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+}
+QLabel#fieldLabel {
+    color: #92a1b8;
+    font-size: 12px;
+    font-weight: 600;
+}
+QLabel#sliderValue {
+    color: #dce5f2;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Telemetry Footer */
+QFrame#telemetryBar {
+    background-color: #131720;
+    border: 1px solid #202736;
+    border-radius: 10px;
+}
+QLabel#teleCaption {
+    color: #6f7e96;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+}
+QLabel#teleValue {
+    color: #e6ecf5;
+    font-size: 13px;
+    font-weight: 700;
+}
+QLabel#teleValueAccent {
+    color: #38bdf8;
+    font-size: 13px;
+    font-weight: 700;
+}
+QLabel#teleValueLive {
+    color: #10b981;
+    font-size: 13px;
+    font-weight: 700;
+}
+QFrame#vSep {
+    background-color: #232b3b;
+    max-width: 1px;
+    min-width: 1px;
+}
+QLabel#statusPillLive {
+    background-color: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    border-radius: 10px;
+    padding: 3px 10px;
+    color: #34d399;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+QLabel#statusPillStandby {
+    background-color: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 10px;
+    padding: 3px 10px;
+    color: #fbbf24;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+QLabel#statusPillStopped {
+    background-color: rgba(100, 116, 139, 0.16);
+    border: 1px solid rgba(100, 116, 139, 0.35);
+    border-radius: 10px;
+    padding: 3px 10px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+
+/* Inline WinUSB Warning Banner */
+QFrame#warningBanner {
+    background-color: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 10px;
+}
+QLabel#warningText {
+    color: #fcd34d;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+/* Mode Dial Pill */
+QLabel#modeDialNormal {
+    background-color: #10141d;
+    border: 1px solid #263147;
+    border-radius: 7px;
+    padding: 6px 10px;
+    color: #93c5fd;
+    font-size: 12px;
+    font-weight: 600;
+}
+QLabel#modeDialLocked {
+    background-color: rgba(245, 158, 11, 0.09);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 7px;
+    padding: 6px 10px;
+    color: #fcd34d;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Buttons */
 QPushButton {
-    background-color: #252d3c;
-    border: 1px solid #384459;
+    background-color: #1d2330;
+    border: 1px solid #2e374a;
     border-radius: 8px;
-    padding: 8px 14px;
+    padding: 7px 13px;
     min-height: 20px;
     font-weight: 600;
-    color: #eef3fa;
+    color: #e6ecf5;
 }
 QPushButton:hover {
-    background-color: #303b4f;
-    border-color: #4a5975;
+    background-color: #262e3f;
+    border-color: #414e68;
 }
 QPushButton:pressed {
-    background-color: #1d2430;
+    background-color: #171c27;
 }
 QPushButton:disabled {
-    background-color: #1d222d;
-    border-color: #2a3140;
-    color: #7c899e;
+    background-color: #161a23;
+    border-color: #222836;
+    color: #5e6b82;
 }
 QPushButton#primaryBtn {
-    background-color: #2b6ef2;
-    border: 1px solid #4483ff;
+    background-color: #2563eb;
+    border: 1px solid #3b82f6;
+    color: #ffffff;
 }
 QPushButton#primaryBtn:hover {
-    background-color: #3d7dff;
+    background-color: #3b82f6;
 }
 QPushButton#dangerBtn {
-    background-color: #c93b4b;
-    border: 1px solid #e05262;
+    background-color: #be123c;
+    border: 1px solid #e11d48;
+    color: #ffffff;
 }
 QPushButton#dangerBtn:hover {
-    background-color: #db4858;
+    background-color: #e11d48;
 }
 QPushButton#vcamOnBtn {
-    background-color: #1c9c62;
-    border: 1px solid #28b977;
+    background-color: #059669;
+    border: 1px solid #10b981;
+    color: #ffffff;
 }
 QPushButton#vcamOnBtn:hover {
-    background-color: #23b070;
+    background-color: #10b981;
+}
+QPushButton#ghostBtn {
+    background-color: transparent;
+    border: 1px solid transparent;
+    padding: 3px 8px;
+    min-height: 16px;
+    font-size: 11px;
+    color: #7d8da6;
+}
+QPushButton#ghostBtn:hover {
+    background-color: #1f2636;
+    border-color: #2f394e;
+    color: #dce5f2;
+}
+QPushButton#togglePill {
+    background-color: #1a202c;
+    border: 1px solid #2a3345;
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #93a3bc;
+}
+QPushButton#togglePill:hover {
+    border-color: #3e4b66;
+    color: #dce5f2;
+}
+QPushButton#togglePill:checked {
+    background-color: rgba(59, 130, 246, 0.18);
+    border: 1px solid #3b82f6;
+    color: #e8f1ff;
 }
 QPushButton#focusBtn {
-    padding: 7px 8px;
+    background-color: #1a202c;
+    border: 1px solid #2b3447;
+    border-radius: 7px;
+    padding: 7px 6px;
     font-size: 12px;
+    font-weight: 600;
+}
+QPushButton#focusBtn:hover {
+    background-color: #242c3d;
+    border-color: #414f6b;
 }
 QPushButton#langChoiceBtn {
     padding: 16px 24px;
@@ -134,74 +317,77 @@ QPushButton#langChoiceBtn {
     min-width: 175px;
     border-radius: 10px;
 }
+
+/* Combos */
 QComboBox {
-    background-color: #202634;
-    border: 1px solid #354056;
+    background-color: #1a202c;
+    border: 1px solid #2c3548;
     border-radius: 7px;
-    padding: 6px 12px;
-    min-height: 22px;
+    padding: 6px 10px;
+    min-height: 20px;
+    color: #e6ecf5;
 }
 QComboBox:hover {
-    border-color: #4b5a78;
+    border-color: #43516e;
 }
 QComboBox:disabled {
-    background-color: #171b24;
-    border-color: #252c3b;
-    color: #76839a;
+    background-color: #12161f;
+    border-color: #1f2533;
+    color: #606d84;
 }
 QComboBox::drop-down {
     border: none;
-    width: 24px;
+    width: 22px;
 }
 QComboBox QAbstractItemView {
-    background-color: #1c222e;
-    border: 1px solid #384459;
-    selection-background-color: #2b6ef2;
+    background-color: #171c27;
+    border: 1px solid #323c52;
+    selection-background-color: #2563eb;
     padding: 4px;
+    outline: none;
 }
+
+/* Checkboxes (used inside dialogs) */
 QCheckBox {
     spacing: 8px;
-    padding: 2px 0;
+    padding: 3px 0;
+    color: #dce4f0;
 }
+
+/* Studio Sliders */
 QSlider::groove:horizontal {
-    height: 6px;
-    background: #283040;
-    border-radius: 3px;
+    height: 5px;
+    background: #232b3b;
+    border-radius: 2px;
+}
+QSlider::sub-page:horizontal {
+    background: #3b82f6;
+    height: 5px;
+    border-radius: 2px;
 }
 QSlider::handle:horizontal {
-    background: #4483ff;
-    width: 14px;
-    height: 14px;
-    margin: -4px 0;
-    border-radius: 7px;
-}
-QLabel#badge {
-    background-color: #1c222e;
-    border: 1px solid #2e384b;
-    border-radius: 7px;
-    padding: 6px 12px;
-    font-weight: 600;
-    font-size: 12px;
-}
-QLabel#modeDialLabel {
-    background-color: #141821;
-    border: 1px solid #2a3345;
-    border-radius: 6px;
-    padding: 5px 8px;
-    color: #9ec5fe;
-    font-size: 12px;
-    font-weight: 600;
-}
-QLabel#statusBarLabel {
-    color: #9baac0;
-    font-size: 12px;
-}
-QTextBrowser {
-    background-color: #171b23;
-    border: 1px solid #283040;
+    background: #f1f5f9;
+    border: 2px solid #3b82f6;
+    width: 12px;
+    height: 12px;
+    margin: -5px 0;
     border-radius: 8px;
-    padding: 10px;
+}
+QSlider::handle:horizontal:hover {
+    background: #ffffff;
+    border-color: #60a5fa;
+}
+
+QTextBrowser {
+    background-color: #141821;
+    border: 1px solid #232a38;
+    border-radius: 8px;
+    padding: 12px;
     color: #dce4f0;
+}
+QLabel#mutedNote {
+    color: #7d8ba3;
+    font-size: 12px;
 }
 """
 
@@ -213,24 +399,25 @@ MODE_I18N_KEYS: dict[InterpMode, str] = {
 }
 
 
-def _create_app_icon() -> QIcon:
-    pix = QPixmap(64, 64)
+def _create_app_icon(size: int = 64) -> QIcon:
+    pix = QPixmap(size, size)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setBrush(QColor("#2b6ef2"))
+    pad = max(2, size // 16)
+    rad = max(6, size // 4)
+    p.setBrush(QColor("#2563eb"))
     p.setPen(Qt.PenStyle.NoPen)
-    p.drawRoundedRect(4, 4, 56, 56, 14, 14)
-    p.setBrush(QColor("#12151b"))
-    p.drawEllipse(16, 16, 32, 32)
-    p.setBrush(QColor("#4cc9f0"))
-    p.drawEllipse(24, 24, 16, 16)
+    p.drawRoundedRect(pad, pad, size - 2 * pad, size - 2 * pad, rad, rad)
+    p.setBrush(QColor("#0c0e13"))
+    p.drawEllipse(size // 4, size // 4, size // 2, size // 2)
+    p.setBrush(QColor("#38bdf8"))
+    p.drawEllipse(int(size * 0.37), int(size * 0.37), int(size * 0.26), int(size * 0.26))
     p.end()
     return QIcon(pix)
 
 
 def _find_bundled_doc(project_root: Path, filename: str) -> Optional[Path]:
-    """Locate bundled documentation files in either PyInstaller _MEIPASS or source root."""
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         candidate = Path(meipass) / filename
@@ -240,6 +427,17 @@ def _find_bundled_doc(project_root: Path, filename: str) -> Optional[Path]:
     if candidate.exists():
         return candidate
     return None
+
+
+def _make_card(title_text: str = "") -> tuple[QFrame, QVBoxLayout, QLabel]:
+    card = QFrame()
+    card.setObjectName("studioCard")
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(14, 13, 14, 14)
+    layout.setSpacing(10)
+    lbl = QLabel(title_text)
+    lbl.setObjectName("cardTitle")
+    return card, layout, lbl
 
 
 class LanguagePickerDialog(QDialog):
@@ -297,7 +495,6 @@ class ZadigSetupGuideDialog(QDialog):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self._lang = lang
         self._on_launch_zadig = on_launch_zadig
         self.setWindowTitle(tr(lang, "guide_title"))
         self.setWindowIcon(icon)
@@ -327,7 +524,7 @@ class ZadigSetupGuideDialog(QDialog):
 
         btn_zadig = QPushButton(tr(lang, "guide_btn_zadig"))
         btn_zadig.setObjectName("primaryBtn")
-        btn_zadig.clicked.connect(self._handle_launch_zadig)
+        btn_zadig.clicked.connect(self._on_launch_zadig)
         btn_row.addWidget(btn_zadig)
 
         btn_continue = QPushButton(tr(lang, "guide_btn_continue"))
@@ -335,9 +532,6 @@ class ZadigSetupGuideDialog(QDialog):
         btn_row.addWidget(btn_continue)
 
         layout.addLayout(btn_row)
-
-    def _handle_launch_zadig(self) -> None:
-        self._on_launch_zadig()
 
 
 class AboutLicensesDialog(QDialog):
@@ -385,8 +579,134 @@ class AboutLicensesDialog(QDialog):
         layout.addLayout(btn_row)
 
 
+class SettingsDialog(QDialog):
+    """Dedicated App Settings, USB Driver, Diagnostics, and Licenses dialog."""
+
+    def __init__(self, main_win: "MainWindow") -> None:
+        super().__init__(main_win)
+        self._main = main_win
+        self.setWindowIcon(main_win._icon)
+        self.setModal(True)
+        self.setFixedWidth(520)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 18, 18, 16)
+        root.setSpacing(12)
+
+        # Card 1 — General
+        card_gen, gen_lay, self.lbl_sec_gen = _make_card()
+        gen_lay.addWidget(self.lbl_sec_gen)
+
+        lang_row = QHBoxLayout()
+        lang_row.setSpacing(10)
+        self.lbl_lang = QLabel()
+        self.lbl_lang.setObjectName("fieldLabel")
+        lang_row.addWidget(self.lbl_lang)
+        self.combo_lang = QComboBox()
+        self.combo_lang.setIconSize(QSize(24, 16))
+        self.combo_lang.setMinimumWidth(180)
+        for code, name in SUPPORTED_LANGUAGES:
+            self.combo_lang.addItem(create_flag_icon(code, 24, 16), f" {name}", code)
+        self.combo_lang.setCurrentIndex(0 if main_win._lang == "en" else 1)
+        self.combo_lang.currentIndexChanged.connect(self._on_lang_changed)
+        lang_row.addWidget(self.combo_lang)
+        gen_lay.addLayout(lang_row)
+
+        self.chk_tray = QCheckBox()
+        self.chk_tray.setChecked(main_win._minimize_to_tray)
+        self.chk_tray.toggled.connect(main_win._on_minimize_to_tray_toggled)
+        gen_lay.addWidget(self.chk_tray)
+
+        self.chk_demo = QCheckBox()
+        self.chk_demo.setChecked(main_win._pipeline.settings.demo_mode)
+        self.chk_demo.toggled.connect(main_win._on_demo_toggled)
+        gen_lay.addWidget(self.chk_demo)
+
+        root.addWidget(card_gen)
+
+        # Card 2 — USB Driver & Diagnostics
+        card_usb, usb_lay, self.lbl_sec_usb = _make_card()
+        usb_lay.addWidget(self.lbl_sec_usb)
+
+        self.btn_diag = QPushButton()
+        self.btn_diag.clicked.connect(main_win._show_diagnostics)
+        usb_lay.addWidget(self.btn_diag)
+
+        usb_row = QHBoxLayout()
+        usb_row.setSpacing(8)
+        self.btn_zadig = QPushButton()
+        self.btn_zadig.setObjectName("primaryBtn")
+        self.btn_zadig.clicked.connect(main_win._launch_zadig_helper)
+        usb_row.addWidget(self.btn_zadig)
+
+        self.btn_guide = QPushButton()
+        self.btn_guide.clicked.connect(main_win._show_setup_guide)
+        usb_row.addWidget(self.btn_guide)
+        usb_lay.addLayout(usb_row)
+
+        root.addWidget(card_usb)
+
+        # Card 3 — About & Legal
+        card_about, about_lay, self.lbl_sec_about = _make_card()
+        about_lay.addWidget(self.lbl_sec_about)
+
+        about_row = QHBoxLayout()
+        about_row.setSpacing(10)
+        self.lbl_version = QLabel(f"{__app_name__} v{__version__}  ·  GPL-3.0-or-later")
+        self.lbl_version.setObjectName("fieldLabel")
+        about_row.addWidget(self.lbl_version, 1)
+
+        self.btn_licenses = QPushButton()
+        self.btn_licenses.clicked.connect(main_win._show_about_licenses)
+        about_row.addWidget(self.btn_licenses)
+        about_lay.addLayout(about_row)
+
+        self.lbl_tip = QLabel()
+        self.lbl_tip.setObjectName("mutedNote")
+        self.lbl_tip.setWordWrap(True)
+        about_lay.addWidget(self.lbl_tip)
+
+        root.addWidget(card_about)
+
+        # Footer Done button
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+        self.btn_close = QPushButton()
+        self.btn_close.setMinimumWidth(110)
+        self.btn_close.clicked.connect(self.accept)
+        footer.addWidget(self.btn_close)
+        root.addLayout(footer)
+
+        self.retranslate()
+
+    def _on_lang_changed(self, idx: int) -> None:
+        lang = str(self.combo_lang.itemData(idx) or "en")
+        self._main.set_language(lang)
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        t = self._main._t
+        self.setWindowTitle(t("settings_title"))
+        self.lbl_sec_gen.setText(t("sec_general").upper())
+        self.lbl_lang.setText(t("language_label"))
+        self.chk_tray.setText(t("close_to_tray"))
+        self.chk_tray.setToolTip(t("close_to_tray_tip"))
+        self.chk_demo.setText(t("test_signal"))
+        self.chk_demo.setToolTip(t("test_signal_tip"))
+
+        self.lbl_sec_usb.setText(t("sec_usb").upper())
+        self.btn_diag.setText(t("btn_diag"))
+        self.btn_zadig.setText(t("btn_zadig"))
+        self.btn_guide.setText(t("btn_guide"))
+
+        self.lbl_sec_about.setText(t("sec_about").upper())
+        self.btn_licenses.setText(t("btn_licenses"))
+        self.lbl_tip.setText(t("tip_discord"))
+        self.btn_close.setText(t("btn_close"))
+
+
 class MainWindow(QMainWindow):
-    """Main desktop window for EOS Webcam 60."""
+    """Main studio desktop window for EOS Webcam 60."""
 
     frame_ready = Signal(QImage)
     telemetry_ready = Signal(object)
@@ -399,12 +719,14 @@ class MainWindow(QMainWindow):
         self._project_root = project_root
         self._qsettings = QSettings("EOS-Webcam-60", "EOS-Webcam-60")
         self._lang = initial_lang if initial_lang in ("en", "it") else "en"
-        self._icon = _create_app_icon()
+        self._icon = _create_app_icon(64)
+        self._dot_green = create_dot_icon("#34d399", 10)
+        self._dot_gray = create_dot_icon("#64748b", 10)
 
         self.setWindowTitle(f"{__app_name__} v{__version__}")
         self.setWindowIcon(self._icon)
-        self.resize(1340, 820)
-        self.setMinimumSize(1080, 680)
+        self.resize(1300, 770)
+        self.setMinimumSize(1020, 620)
 
         saved_mode = str(self._qsettings.value("mode", "optical_flow"))
         if saved_mode not in MODE_LABELS:
@@ -444,7 +766,7 @@ class MainWindow(QMainWindow):
         self.frame_ready.connect(self._update_preview_image)
         self.telemetry_ready.connect(self._update_telemetry)
         self.af_busy_changed.connect(self._on_af_busy_changed)
-        self.status_override.connect(self.lbl_status.setText)
+        self.status_override.connect(self.lbl_status_msg.setText)
         self.zadig_result.connect(self._on_zadig_result)
 
         QTimer.singleShot(250, self._start_pipeline)
@@ -452,199 +774,299 @@ class MainWindow(QMainWindow):
     def _t(self, key: str, **kwargs) -> str:
         return tr(self._lang, key, **kwargs)
 
+    def set_language(self, lang: str) -> None:
+        if lang in ("en", "it") and lang != self._lang:
+            self._lang = lang
+            self._qsettings.setValue("language", lang)
+            self._apply_language()
+
     def _build_ui(self) -> None:
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(16, 14, 16, 12)
-        root.setSpacing(12)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        # --- Top toolbar ---
-        top_bar = QHBoxLayout()
-        top_bar.setSpacing(10)
+        # === 1. TOP STUDIO HEADER BAR ===
+        header = QFrame()
+        header.setObjectName("headerBar")
+        header.setFixedHeight(58)
+        h_lay = QHBoxLayout(header)
+        h_lay.setContentsMargins(16, 8, 16, 8)
+        h_lay.setSpacing(10)
 
-        self.btn_connect = QPushButton()
-        self.btn_connect.setObjectName("primaryBtn")
-        self.btn_connect.setMinimumWidth(145)
-        self.btn_connect.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.btn_connect.clicked.connect(self._toggle_pipeline)
-        top_bar.addWidget(self.btn_connect)
+        # Brand icon + title + connected camera pill
+        logo_lbl = QLabel()
+        logo_lbl.setPixmap(self._icon.pixmap(26, 26))
+        h_lay.addWidget(logo_lbl)
 
-        self.btn_vcam = QPushButton()
-        self.btn_vcam.setMinimumWidth(195)
-        self.btn_vcam.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.btn_vcam.clicked.connect(self._toggle_vcam)
-        top_bar.addWidget(self.btn_vcam)
+        brand = QLabel(__app_name__)
+        brand.setObjectName("brandTitle")
+        h_lay.addWidget(brand)
 
-        top_bar.addSpacing(6)
+        self.lbl_header_cam = QLabel()
+        self.lbl_header_cam.setObjectName("headerCameraPill")
+        h_lay.addWidget(self.lbl_header_cam)
+
+        h_lay.addStretch(1)
+
+        # Engine & Resolution selectors
         self.lbl_mode = QLabel()
-        top_bar.addWidget(self.lbl_mode)
+        self.lbl_mode.setObjectName("headerLabel")
+        h_lay.addWidget(self.lbl_mode)
 
         self.combo_mode = QComboBox()
-        self.combo_mode.setMinimumWidth(275)
+        self.combo_mode.setMinimumWidth(215)
         mode_keys = list(MODE_LABELS.keys())
         for key in mode_keys:
             self.combo_mode.addItem("", userData=key)
         self.combo_mode.setCurrentIndex(mode_keys.index(self._pipeline.settings.mode))
         self.combo_mode.currentIndexChanged.connect(self._on_mode_changed)
-        top_bar.addWidget(self.combo_mode, 1)
+        h_lay.addWidget(self.combo_mode)
 
         self.lbl_output = QLabel()
-        top_bar.addWidget(self.lbl_output)
+        self.lbl_output.setObjectName("headerLabel")
+        h_lay.addWidget(self.lbl_output)
 
         self.combo_res = QComboBox()
-        self.combo_res.setMinimumWidth(205)
+        self.combo_res.setMinimumWidth(145)
         self.combo_res.addItem("", (1280, 720))
         self.combo_res.addItem("", (1920, 1080))
         if self._pipeline.settings.width == 1920:
             self.combo_res.setCurrentIndex(1)
         self.combo_res.currentIndexChanged.connect(self._on_res_changed)
-        top_bar.addWidget(self.combo_res)
+        h_lay.addWidget(self.combo_res)
 
-        self.chk_demo = QCheckBox()
-        self.chk_demo.toggled.connect(self._on_demo_toggled)
-        top_bar.addWidget(self.chk_demo)
+        sep = QFrame()
+        sep.setObjectName("vSep")
+        sep.setFixedHeight(26)
+        h_lay.addWidget(sep)
 
-        root.addLayout(top_bar)
+        # Primary studio action buttons
+        self.btn_vcam = QPushButton()
+        self.btn_vcam.setIcon(self._dot_gray)
+        self.btn_vcam.setIconSize(QSize(10, 10))
+        self.btn_vcam.setMinimumWidth(148)
+        self.btn_vcam.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.btn_vcam.clicked.connect(self._toggle_vcam)
+        h_lay.addWidget(self.btn_vcam)
 
-        # --- Center content: Video preview + Scrollable right sidebar ---
-        body = QHBoxLayout()
+        self.btn_connect = QPushButton()
+        self.btn_connect.setObjectName("primaryBtn")
+        self.btn_connect.setMinimumWidth(88)
+        self.btn_connect.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.btn_connect.clicked.connect(self._toggle_pipeline)
+        h_lay.addWidget(self.btn_connect)
+
+        # Separate Settings button (replaces the cluttered 3rd sidebar card)
+        self.btn_settings = QPushButton()
+        self.btn_settings.setIcon(create_gear_icon(16))
+        self.btn_settings.setIconSize(QSize(16, 16))
+        self.btn_settings.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.btn_settings.clicked.connect(self._open_settings_dialog)
+        h_lay.addWidget(self.btn_settings)
+
+        root.addWidget(header)
+
+        # === 2. MAIN WORKSPACE (Cinema Preview + Streamlined 2-Card Inspector) ===
+        workspace = QWidget()
+        body = QHBoxLayout(workspace)
+        body.setContentsMargins(16, 14, 16, 14)
         body.setSpacing(14)
 
+        # --- Left: Cinema Preview Stage + Docked Telemetry Footer ---
         left_col = QVBoxLayout()
         left_col.setSpacing(10)
 
+        # Conditional WinUSB warning banner (hidden unless needed)
+        self.warning_banner = QFrame()
+        self.warning_banner.setObjectName("warningBanner")
+        wb_lay = QHBoxLayout(self.warning_banner)
+        wb_lay.setContentsMargins(14, 8, 12, 8)
+        self.lbl_warn_text = QLabel()
+        self.lbl_warn_text.setObjectName("warningText")
+        wb_lay.addWidget(self.lbl_warn_text, 1)
+        self.btn_warn_zadig = QPushButton()
+        self.btn_warn_zadig.setObjectName("primaryBtn")
+        self.btn_warn_zadig.clicked.connect(self._launch_zadig_helper)
+        wb_lay.addWidget(self.btn_warn_zadig)
+        self.warning_banner.setVisible(False)
+        left_col.addWidget(self.warning_banner)
+
+        # Rounded 16:9 Cinema Stage
         self.preview_label = QLabel()
         self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_label.setFrameShape(QFrame.Shape.Box)
         self.preview_label.setStyleSheet(
-            "background-color: #0b0d12; border: 1px solid #262e3d; "
-            "border-radius: 10px; color: #8394ad; font-size: 14px;"
+            "background-color: #080a0f; border: 1px solid #1e2432; "
+            "border-radius: 12px; color: #71819c; font-size: 14px; font-weight: 500;"
         )
-        self.preview_label.setMinimumSize(640, 360)
+        self.preview_label.setMinimumSize(620, 350)
         left_col.addWidget(self.preview_label, 1)
 
-        badges = QHBoxLayout()
-        badges.setSpacing(8)
-        self.lbl_camera = QLabel()
-        self.lbl_camera.setObjectName("badge")
-        self.lbl_usb_fps = QLabel()
-        self.lbl_usb_fps.setObjectName("badge")
-        self.lbl_out_fps = QLabel()
-        self.lbl_out_fps.setObjectName("badge")
-        self.lbl_vcam_badge = QLabel()
-        self.lbl_vcam_badge.setObjectName("badge")
+        # Studio Telemetry Footer
+        tele = QFrame()
+        tele.setObjectName("telemetryBar")
+        tele.setFixedHeight(54)
+        t_lay = QHBoxLayout(tele)
+        t_lay.setContentsMargins(14, 6, 14, 6)
+        t_lay.setSpacing(14)
 
-        for lbl in (self.lbl_camera, self.lbl_usb_fps, self.lbl_out_fps, self.lbl_vcam_badge):
-            badges.addWidget(lbl)
-        badges.addStretch(1)
-        left_col.addLayout(badges)
+        self.lbl_status_pill = QLabel()
+        self.lbl_status_pill.setObjectName("statusPillStandby")
+        t_lay.addWidget(self.lbl_status_pill)
 
+        def _add_metric(value_obj_name: str = "teleValue"):
+            col = QVBoxLayout()
+            col.setSpacing(1)
+            cap = QLabel()
+            cap.setObjectName("teleCaption")
+            val = QLabel("—")
+            val.setObjectName(value_obj_name)
+            col.addWidget(cap)
+            col.addWidget(val)
+            t_lay.addLayout(col)
+            return cap, val
+
+        def _add_sep():
+            s = QFrame()
+            s.setObjectName("vSep")
+            s.setFixedHeight(28)
+            t_lay.addWidget(s)
+
+        _add_sep()
+        self.lbl_cap_usb, self.lbl_val_usb = _add_metric("teleValue")
+        _add_sep()
+        self.lbl_cap_out, self.lbl_val_out = _add_metric("teleValueAccent")
+        _add_sep()
+        self.lbl_cap_vcam, self.lbl_val_vcam = _add_metric("teleValue")
+
+        t_lay.addStretch(1)
+
+        self.lbl_status_msg = QLabel()
+        self.lbl_status_msg.setObjectName("mutedNote")
+        t_lay.addWidget(self.lbl_status_msg)
+
+        left_col.addWidget(tele)
         body.addLayout(left_col, 1)
 
-        # Right: Scrollable sidebar
-        sidebar_inner = QWidget()
-        right_col = QVBoxLayout(sidebar_inner)
-        right_col.setContentsMargins(0, 0, 8, 0)
-        right_col.setSpacing(10)
+        # --- Right: Clean 2-Card Inspector (ONLY Framing & Camera Controls) ---
+        inspector_inner = QWidget()
+        right_col = QVBoxLayout(inspector_inner)
+        right_col.setContentsMargins(0, 0, 4, 0)
+        right_col.setSpacing(12)
 
-        # 1. Framing & Image
-        self.grp_img = QGroupBox()
-        img_grid = QGridLayout(self.grp_img)
-        img_grid.setHorizontalSpacing(10)
-        img_grid.setVerticalSpacing(9)
-        img_grid.setColumnStretch(0, 0)
-        img_grid.setColumnStretch(1, 1)
+        # CARD 1: FRAMING & IMAGE
+        card_img, img_lay, self.lbl_card_img = _make_card()
+        img_hdr = QHBoxLayout()
+        img_hdr.addWidget(self.lbl_card_img)
+        img_hdr.addStretch(1)
+        self.btn_reset_img = QPushButton()
+        self.btn_reset_img.setObjectName("ghostBtn")
+        self.btn_reset_img.clicked.connect(self._reset_framing)
+        img_hdr.addWidget(self.btn_reset_img)
+        img_lay.addLayout(img_hdr)
 
-        self.chk_mirror = QCheckBox()
-        self.chk_mirror.setChecked(self._pipeline.settings.mirror)
-        self.chk_mirror.toggled.connect(self._on_mirror_toggled)
-        img_grid.addWidget(self.chk_mirror, 0, 0, 1, 2)
+        # Tactile toggle pills row
+        pill_row = QHBoxLayout()
+        pill_row.setSpacing(6)
+        self.btn_mirror = QPushButton()
+        self.btn_mirror.setObjectName("togglePill")
+        self.btn_mirror.setCheckable(True)
+        self.btn_mirror.setChecked(self._pipeline.settings.mirror)
+        self.btn_mirror.toggled.connect(self._on_mirror_toggled)
+        pill_row.addWidget(self.btn_mirror)
 
-        self.chk_crop = QCheckBox()
-        self.chk_crop.setChecked(self._pipeline.settings.crop_16_9)
-        self.chk_crop.toggled.connect(self._on_crop_toggled)
-        img_grid.addWidget(self.chk_crop, 1, 0, 1, 2)
+        self.btn_crop = QPushButton()
+        self.btn_crop.setObjectName("togglePill")
+        self.btn_crop.setCheckable(True)
+        self.btn_crop.setChecked(self._pipeline.settings.crop_16_9)
+        self.btn_crop.toggled.connect(self._on_crop_toggled)
+        pill_row.addWidget(self.btn_crop)
 
-        self.chk_lcd = QCheckBox()
-        self.chk_lcd.setChecked(self._pipeline.settings.keep_lcd_on)
-        self.chk_lcd.toggled.connect(self._on_lcd_toggled)
-        img_grid.addWidget(self.chk_lcd, 2, 0, 1, 2)
+        self.btn_lcd = QPushButton()
+        self.btn_lcd.setObjectName("togglePill")
+        self.btn_lcd.setCheckable(True)
+        self.btn_lcd.setChecked(self._pipeline.settings.keep_lcd_on)
+        self.btn_lcd.toggled.connect(self._on_lcd_toggled)
+        pill_row.addWidget(self.btn_lcd)
+        img_lay.addLayout(pill_row)
 
-        self.lbl_zoom = QLabel()
-        self.lbl_zoom.setMinimumWidth(118)
-        self.sld_zoom = QSlider(Qt.Orientation.Horizontal)
-        self.sld_zoom.setRange(100, 220)
-        self.sld_zoom.setValue(100)
-        self.sld_zoom.valueChanged.connect(self._on_zoom_changed)
-        img_grid.addWidget(self.lbl_zoom, 3, 0)
-        img_grid.addWidget(self.sld_zoom, 3, 1)
+        # Clean studio sliders (label + right value readout, full-width slider underneath)
+        def _add_slider_block(min_v: int, max_v: int, init_v: int, slot):
+            block = QVBoxLayout()
+            block.setSpacing(5)
+            row = QHBoxLayout()
+            lbl = QLabel()
+            lbl.setObjectName("fieldLabel")
+            val_lbl = QLabel()
+            val_lbl.setObjectName("sliderValue")
+            row.addWidget(lbl)
+            row.addStretch(1)
+            row.addWidget(val_lbl)
+            block.addLayout(row)
+            sld = QSlider(Qt.Orientation.Horizontal)
+            sld.setRange(min_v, max_v)
+            sld.setValue(init_v)
+            sld.valueChanged.connect(slot)
+            block.addWidget(sld)
+            img_lay.addLayout(block)
+            return lbl, val_lbl, sld
 
-        self.lbl_bright = QLabel()
-        self.lbl_bright.setMinimumWidth(118)
-        self.sld_bright = QSlider(Qt.Orientation.Horizontal)
-        self.sld_bright.setRange(-40, 40)
-        self.sld_bright.setValue(0)
-        self.sld_bright.valueChanged.connect(self._on_bright_changed)
-        img_grid.addWidget(self.lbl_bright, 4, 0)
-        img_grid.addWidget(self.sld_bright, 4, 1)
+        self.lbl_zoom_cap, self.lbl_zoom_val, self.sld_zoom = _add_slider_block(
+            100, 220, 100, self._on_zoom_changed
+        )
+        self.lbl_bright_cap, self.lbl_bright_val, self.sld_bright = _add_slider_block(
+            -40, 40, 0, self._on_bright_changed
+        )
+        self.lbl_contrast_cap, self.lbl_contrast_val, self.sld_contrast = _add_slider_block(
+            70, 140, 100, self._on_contrast_changed
+        )
 
-        self.lbl_contrast = QLabel()
-        self.lbl_contrast.setMinimumWidth(118)
-        self.sld_contrast = QSlider(Qt.Orientation.Horizontal)
-        self.sld_contrast.setRange(70, 140)
-        self.sld_contrast.setValue(100)
-        self.sld_contrast.valueChanged.connect(self._on_contrast_changed)
-        img_grid.addWidget(self.lbl_contrast, 5, 0)
-        img_grid.addWidget(self.sld_contrast, 5, 1)
+        right_col.addWidget(card_img)
 
-        right_col.addWidget(self.grp_img)
-
-        # 2. Canon EOS Hardware Controls
-        self.grp_eos = QGroupBox()
-        eos_grid = QGridLayout(self.grp_eos)
-        eos_grid.setHorizontalSpacing(10)
-        eos_grid.setVerticalSpacing(9)
-        eos_grid.setColumnStretch(0, 0)
-        eos_grid.setColumnStretch(1, 1)
+        # CARD 2: CANON EOS CONTROLS
+        card_eos, eos_lay, self.lbl_card_eos = _make_card()
+        eos_lay.addWidget(self.lbl_card_eos)
 
         self.lbl_mode_dial = QLabel()
-        self.lbl_mode_dial.setObjectName("modeDialLabel")
+        self.lbl_mode_dial.setObjectName("modeDialNormal")
         self.lbl_mode_dial.setWordWrap(True)
-        eos_grid.addWidget(self.lbl_mode_dial, 0, 0, 1, 2)
+        eos_lay.addWidget(self.lbl_mode_dial)
 
-        self.lbl_iso = QLabel()
-        eos_grid.addWidget(self.lbl_iso, 1, 0)
-        self.combo_iso = QComboBox()
-        self.combo_iso.setEnabled(False)
-        self.combo_iso.currentIndexChanged.connect(self._on_iso_selected)
-        eos_grid.addWidget(self.combo_iso, 1, 1)
+        # 2x2 Exposure Grid (Elgato / Camo style: compact caption above combo)
+        exp_grid = QGridLayout()
+        exp_grid.setHorizontalSpacing(8)
+        exp_grid.setVerticalSpacing(10)
 
-        self.lbl_tv = QLabel()
-        eos_grid.addWidget(self.lbl_tv, 2, 0)
-        self.combo_tv = QComboBox()
-        self.combo_tv.setEnabled(False)
-        self.combo_tv.currentIndexChanged.connect(self._on_shutter_selected)
-        eos_grid.addWidget(self.combo_tv, 2, 1)
+        def _add_combo_cell(row_i: int, col_i: int, slot):
+            box = QVBoxLayout()
+            box.setSpacing(4)
+            lbl = QLabel()
+            lbl.setObjectName("fieldLabel")
+            cmb = QComboBox()
+            cmb.setEnabled(False)
+            cmb.currentIndexChanged.connect(slot)
+            box.addWidget(lbl)
+            box.addWidget(cmb)
+            exp_grid.addLayout(box, row_i, col_i)
+            return lbl, cmb
 
-        self.lbl_av = QLabel()
-        eos_grid.addWidget(self.lbl_av, 3, 0)
-        self.combo_av = QComboBox()
-        self.combo_av.setEnabled(False)
-        self.combo_av.currentIndexChanged.connect(self._on_aperture_selected)
-        eos_grid.addWidget(self.combo_av, 3, 1)
+        self.lbl_iso, self.combo_iso = _add_combo_cell(0, 0, self._on_iso_selected)
+        self.lbl_tv, self.combo_tv = _add_combo_cell(0, 1, self._on_shutter_selected)
+        self.lbl_av, self.combo_av = _add_combo_cell(1, 0, self._on_aperture_selected)
+        self.lbl_wb, self.combo_wb = _add_combo_cell(1, 1, self._on_wb_selected)
+        eos_lay.addLayout(exp_grid)
 
-        self.lbl_wb = QLabel()
-        eos_grid.addWidget(self.lbl_wb, 4, 0)
-        self.combo_wb = QComboBox()
-        self.combo_wb.setEnabled(False)
-        self.combo_wb.currentIndexChanged.connect(self._on_wb_selected)
-        eos_grid.addWidget(self.combo_wb, 4, 1)
-
+        # Autofocus primary CTA
         self.btn_af = QPushButton()
         self.btn_af.setObjectName("primaryBtn")
         self.btn_af.clicked.connect(self._on_autofocus_clicked)
-        eos_grid.addWidget(self.btn_af, 5, 0, 1, 2)
+        eos_lay.addWidget(self.btn_af)
+
+        # Manual Focus 2x2 tactile deck
+        self.lbl_manual_focus = QLabel()
+        self.lbl_manual_focus.setObjectName("fieldLabel")
+        eos_lay.addWidget(self.lbl_manual_focus)
 
         focus_grid = QGridLayout()
         focus_grid.setSpacing(6)
@@ -665,75 +1087,19 @@ class MainWindow(QMainWindow):
             )
             focus_grid.addWidget(btn, row_i, col_i)
             self._focus_buttons.append((btn, key))
-        eos_grid.addLayout(focus_grid, 6, 0, 1, 2)
+        eos_lay.addLayout(focus_grid)
 
-        right_col.addWidget(self.grp_eos)
-
-        # 3. App Settings & USB Driver
-        self.grp_sys = QGroupBox()
-        sys_box = QVBoxLayout(self.grp_sys)
-        sys_box.setSpacing(8)
-
-        # Language selector with painted UK & Italian flag icons
-        lang_row = QHBoxLayout()
-        lang_row.setSpacing(10)
-        self.lbl_lang = QLabel()
-        lang_row.addWidget(self.lbl_lang)
-        self.combo_lang = QComboBox()
-        self.combo_lang.setIconSize(QSize(24, 16))
-        for code, name in SUPPORTED_LANGUAGES:
-            self.combo_lang.addItem(create_flag_icon(code, 24, 16), f" {name}", code)
-        self.combo_lang.setCurrentIndex(0 if self._lang == "en" else 1)
-        self.combo_lang.currentIndexChanged.connect(self._on_language_changed)
-        lang_row.addWidget(self.combo_lang, 1)
-        sys_box.addLayout(lang_row)
-
-        self.chk_close_to_tray = QCheckBox()
-        self.chk_close_to_tray.setChecked(self._minimize_to_tray)
-        self.chk_close_to_tray.toggled.connect(self._on_minimize_to_tray_toggled)
-        sys_box.addWidget(self.chk_close_to_tray)
-
-        self.btn_diag = QPushButton()
-        self.btn_diag.clicked.connect(self._show_diagnostics)
-        sys_box.addWidget(self.btn_diag)
-
-        self.btn_zadig = QPushButton()
-        self.btn_zadig.clicked.connect(self._launch_zadig_helper)
-        sys_box.addWidget(self.btn_zadig)
-
-        extra_row = QHBoxLayout()
-        extra_row.setSpacing(6)
-        self.btn_guide = QPushButton()
-        self.btn_guide.setObjectName("focusBtn")
-        self.btn_guide.clicked.connect(self._show_setup_guide)
-        extra_row.addWidget(self.btn_guide)
-
-        self.btn_licenses = QPushButton()
-        self.btn_licenses.setObjectName("focusBtn")
-        self.btn_licenses.clicked.connect(self._show_about_licenses)
-        extra_row.addWidget(self.btn_licenses)
-        sys_box.addLayout(extra_row)
-
-        self.lbl_driver_tip = QLabel()
-        self.lbl_driver_tip.setWordWrap(True)
-        self.lbl_driver_tip.setObjectName("statusBarLabel")
-        sys_box.addWidget(self.lbl_driver_tip)
-
-        right_col.addWidget(self.grp_sys)
+        right_col.addWidget(card_eos)
         right_col.addStretch(1)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setWidget(sidebar_inner)
-        scroll.setFixedWidth(370)
+        scroll.setWidget(inspector_inner)
+        scroll.setFixedWidth(345)
         body.addWidget(scroll)
 
-        root.addLayout(body, 1)
-
-        self.lbl_status = QLabel()
-        self.lbl_status.setObjectName("statusBarLabel")
-        root.addWidget(self.lbl_status)
+        root.addWidget(workspace, 1)
 
     def _build_tray(self) -> None:
         self._tray = QSystemTrayIcon(self._icon, self)
@@ -742,10 +1108,13 @@ class MainWindow(QMainWindow):
         self.act_show.triggered.connect(self._restore_from_tray)
         self.act_vcam = QAction(self)
         self.act_vcam.triggered.connect(self._toggle_vcam)
+        self.act_settings = QAction(self)
+        self.act_settings.triggered.connect(self._open_settings_dialog)
         self.act_quit = QAction(self)
         self.act_quit.triggered.connect(self._quit_app)
         menu.addAction(self.act_show)
         menu.addAction(self.act_vcam)
+        menu.addAction(self.act_settings)
         menu.addSeparator()
         menu.addAction(self.act_quit)
         self._tray.setContextMenu(menu)
@@ -762,8 +1131,8 @@ class MainWindow(QMainWindow):
         )
         self.lbl_mode.setText(self._t("mode_label"))
         self.lbl_output.setText(self._t("output_label"))
-        self.chk_demo.setText(self._t("test_signal"))
-        self.chk_demo.setToolTip(self._t("test_signal_tip"))
+        self.btn_settings.setText(f" {self._t('settings_btn')}")
+        self.btn_settings.setToolTip(self._t("settings_tip"))
 
         with QSignalBlocker(self.combo_mode):
             for idx in range(self.combo_mode.count()):
@@ -774,52 +1143,59 @@ class MainWindow(QMainWindow):
             self.combo_res.setItemText(0, self._t("res_720"))
             self.combo_res.setItemText(1, self._t("res_1080"))
 
+        self.lbl_warn_text.setText(self._t("banner_winusb"))
+        self.btn_warn_zadig.setText(self._t("banner_winusb_btn"))
+
         if self._latest_pixmap is None:
             self.preview_label.setText(self._t("waiting_stream"))
 
-        self.grp_img.setTitle(self._t("grp_framing"))
-        self.chk_mirror.setText(self._t("mirror"))
-        self.chk_crop.setText(self._t("crop_16_9"))
-        self.chk_lcd.setText(self._t("keep_lcd"))
-        self.chk_lcd.setToolTip(self._t("keep_lcd_tip"))
-        self.lbl_zoom.setText(self._t("zoom", value=self.sld_zoom.value() / 100.0))
-        self.lbl_bright.setText(self._t("brightness", value=self.sld_bright.value()))
-        self.lbl_contrast.setText(self._t("contrast", value=self.sld_contrast.value() / 100.0))
+        self.lbl_cap_usb.setText(self._t("usb_fps_label"))
+        self.lbl_cap_out.setText(self._t("out_fps_label"))
+        self.lbl_cap_vcam.setText(self._t("vcam_label"))
 
-        self.grp_eos.setTitle(self._t("grp_camera"))
+        # Card 1 — Framing
+        self.lbl_card_img.setText(self._t("grp_framing"))
+        self.btn_reset_img.setText(f"↺ {self._t('btn_reset_img')}")
+        self.btn_reset_img.setToolTip(self._t("btn_reset_img_tip"))
+        self.btn_mirror.setText(self._t("mirror"))
+        self.btn_crop.setText(self._t("crop_16_9"))
+        self.btn_lcd.setText(self._t("keep_lcd"))
+        self.btn_lcd.setToolTip(self._t("keep_lcd_tip"))
+        self.lbl_zoom_cap.setText(self._t("zoom_label"))
+        self.lbl_zoom_val.setText(f"{self.sld_zoom.value() / 100.0:.2f}×")
+        self.lbl_bright_cap.setText(self._t("brightness_label"))
+        self.lbl_bright_val.setText(f"{self.sld_bright.value():+d}")
+        self.lbl_contrast_cap.setText(self._t("contrast_label"))
+        self.lbl_contrast_val.setText(f"{self.sld_contrast.value() / 100.0:.2f}")
+
+        # Card 2 — Camera
+        self.lbl_card_eos.setText(self._t("grp_camera"))
         self.lbl_iso.setText(self._t("iso"))
         self.lbl_tv.setText(self._t("shutter"))
         self.lbl_av.setText(self._t("aperture"))
         self.lbl_wb.setText(self._t("wb"))
         self.btn_af.setText(self._t("af_running") if self._af_running else self._t("af_btn"))
         self.btn_af.setToolTip(self._t("af_tip"))
+        self.lbl_manual_focus.setText(self._t("manual_focus_label"))
         for btn, key in self._focus_buttons:
             btn.setText(self._t(key))
 
-        self.grp_sys.setTitle(self._t("grp_settings"))
-        self.lbl_lang.setText(self._t("language_label"))
-        self.chk_close_to_tray.setText(self._t("close_to_tray"))
-        self.chk_close_to_tray.setToolTip(self._t("close_to_tray_tip"))
-        self.btn_diag.setText(self._t("btn_diag"))
-        if self.btn_zadig.isEnabled():
-            self.btn_zadig.setText(self._t("btn_zadig"))
-        self.btn_guide.setText(self._t("btn_guide"))
-        self.btn_licenses.setText(self._t("btn_licenses"))
-        self.lbl_driver_tip.setText(self._t("tip_discord"))
-
+        # Tray
         self.act_show.setText(self._t("tray_show"))
         self.act_vcam.setText(self._t("tray_vcam"))
+        self.act_settings.setText(self._t("tray_settings"))
         self.act_quit.setText(self._t("tray_quit"))
 
         if self._last_telemetry is not None:
             self._last_props_version = -999
             self._update_telemetry(self._last_telemetry)
         else:
-            self.lbl_camera.setText(self._t("camera_badge", value=self._t("not_connected")))
-            self.lbl_usb_fps.setText(self._t("usb_fps_badge", value=0.0))
-            self.lbl_out_fps.setText(self._t("out_fps_badge", value=0.0))
-            self.lbl_vcam_badge.setText(self._t("vcam_badge", value=self._t("inactive")))
-            self.lbl_status.setText(self._t("ready"))
+            self.lbl_header_cam.setText(self._t("not_connected"))
+            self.lbl_status_pill.setText(self._t("standby_pill"))
+            self.lbl_val_usb.setText("0.0 fps")
+            self.lbl_val_out.setText("0.0 fps")
+            self.lbl_val_vcam.setText(self._t("inactive"))
+            self.lbl_status_msg.setText(self._t("ready"))
             self._last_props_version = -999
             self._sync_camera_props(None)
 
@@ -830,6 +1206,10 @@ class MainWindow(QMainWindow):
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
             self._restore_from_tray()
+
+    def _open_settings_dialog(self) -> None:
+        dlg = SettingsDialog(self)
+        dlg.exec()
 
     # --- Dynamic camera property syncing ---
 
@@ -860,15 +1240,19 @@ class MainWindow(QMainWindow):
             if self._last_props_version != -2:
                 self._last_props_version = -2
                 self.lbl_mode_dial.setText(self._t("dial_not_connected"))
+                self.lbl_mode_dial.setObjectName("modeDialNormal")
+                self.lbl_mode_dial.style().unpolish(self.lbl_mode_dial)
+                self.lbl_mode_dial.style().polish(self.lbl_mode_dial)
                 for combo in (self.combo_iso, self.combo_tv, self.combo_av, self.combo_wb):
-                    self._sync_combo(combo, [], None, self._t("not_connected"))
+                    self._sync_combo(combo, [], None, "—")
             return
 
         if props.version == self._last_props_version:
             return
         self._last_props_version = props.version
 
-        if not props.shutter_choices and not props.aperture_choices:
+        locked_both = not props.shutter_choices and not props.aperture_choices
+        if locked_both:
             dial_hint = self._t("dial_locked_both", mode=props.ae_mode_label)
         elif not props.shutter_choices:
             dial_hint = self._t("dial_av_only", mode=props.ae_mode_label)
@@ -876,7 +1260,11 @@ class MainWindow(QMainWindow):
             dial_hint = self._t("dial_tv_only", mode=props.ae_mode_label)
         else:
             dial_hint = self._t("dial_full_manual", mode=props.ae_mode_label)
+
         self.lbl_mode_dial.setText(dial_hint)
+        self.lbl_mode_dial.setObjectName("modeDialLocked" if locked_both else "modeDialNormal")
+        self.lbl_mode_dial.style().unpolish(self.lbl_mode_dial)
+        self.lbl_mode_dial.style().polish(self.lbl_mode_dial)
 
         self._sync_combo(
             self.combo_iso, props.iso_choices, props.iso_current, self._t("auto_dial_locked")
@@ -916,31 +1304,48 @@ class MainWindow(QMainWindow):
     def _update_telemetry(self, snap: TelemetrySnapshot) -> None:
         self._last_telemetry = snap
         cam_label = snap.camera_model if snap.connected else self._t("not_connected")
-        self.lbl_camera.setText(self._t("camera_badge", value=cam_label))
-        self.lbl_usb_fps.setText(self._t("usb_fps_badge", value=snap.usb_fps))
-        self.lbl_out_fps.setText(self._t("out_fps_badge", value=snap.output_fps))
-        self.lbl_vcam_badge.setText(
-            self._t("vcam_badge", value=snap.vcam_device if snap.vcam_active else self._t("inactive"))
-        )
-        self.lbl_status.setText(snap.status_text)
+        self.lbl_header_cam.setText(self._t("camera_badge", value=cam_label))
 
+        self.lbl_val_usb.setText(f"{snap.usb_fps:.1f} fps")
+        self.lbl_val_out.setText(f"{snap.output_fps:.1f} fps")
+        self.lbl_val_vcam.setText(
+            snap.vcam_device if snap.vcam_active else self._t("inactive")
+        )
+        self.lbl_val_vcam.setObjectName("teleValueLive" if snap.vcam_active else "teleValue")
+        self.lbl_val_vcam.style().unpolish(self.lbl_val_vcam)
+        self.lbl_val_vcam.style().polish(self.lbl_val_vcam)
+
+        if not self._pipeline.is_running:
+            self.lbl_status_pill.setText(self._t("stopped_pill"))
+            self.lbl_status_pill.setObjectName("statusPillStopped")
+        elif snap.connected and snap.usb_fps > 0.5:
+            self.lbl_status_pill.setText(self._t("live_pill"))
+            self.lbl_status_pill.setObjectName("statusPillLive")
+        else:
+            self.lbl_status_pill.setText(self._t("standby_pill"))
+            self.lbl_status_pill.setObjectName("statusPillStandby")
+        self.lbl_status_pill.style().unpolish(self.lbl_status_pill)
+        self.lbl_status_pill.style().polish(self.lbl_status_pill)
+
+        # Compact status message
+        msg = snap.status_text
+        if len(msg) > 58:
+            msg = msg[:55] + "..."
+        self.lbl_status_msg.setText(msg)
+
+        self.warning_banner.setVisible(snap.driver_hint)
         self._sync_camera_props(snap.camera_props)
 
         if snap.vcam_active:
             self.btn_vcam.setText(self._t("vcam_on"))
+            self.btn_vcam.setIcon(self._dot_green)
             self.btn_vcam.setObjectName("vcamOnBtn")
         else:
             self.btn_vcam.setText(self._t("vcam_off"))
+            self.btn_vcam.setIcon(self._dot_gray)
             self.btn_vcam.setObjectName("")
         self.btn_vcam.style().unpolish(self.btn_vcam)
         self.btn_vcam.style().polish(self.btn_vcam)
-
-        if snap.driver_hint:
-            self.lbl_driver_tip.setText(self._t("tip_winusb"))
-            self.lbl_driver_tip.setStyleSheet("color: #f4a261; font-weight: 600;")
-        else:
-            self.lbl_driver_tip.setText(self._t("tip_discord"))
-            self.lbl_driver_tip.setStyleSheet("color: #9baac0;")
 
     @Slot(bool)
     def _on_af_busy_changed(self, busy: bool) -> None:
@@ -956,8 +1361,6 @@ class MainWindow(QMainWindow):
 
     @Slot(bool, str)
     def _on_zadig_result(self, ok: bool, message: str) -> None:
-        self.btn_zadig.setEnabled(True)
-        self.btn_zadig.setText(self._t("btn_zadig"))
         if ok:
             QMessageBox.information(self, self._t("zadig_title"), message)
         else:
@@ -991,12 +1394,10 @@ class MainWindow(QMainWindow):
             self._start_pipeline()
         self._pipeline.set_virtual_camera(not self._pipeline.is_vcam_enabled)
 
-    def _on_language_changed(self, idx: int) -> None:
-        lang = str(self.combo_lang.itemData(idx) or "en")
-        if lang != self._lang:
-            self._lang = lang
-            self._qsettings.setValue("language", lang)
-            self._apply_language()
+    def _reset_framing(self) -> None:
+        self.sld_zoom.setValue(100)
+        self.sld_bright.setValue(0)
+        self.sld_contrast.setValue(100)
 
     def _on_mode_changed(self, idx: int) -> None:
         mode: InterpMode = self.combo_mode.itemData(idx)
@@ -1034,16 +1435,16 @@ class MainWindow(QMainWindow):
     def _on_zoom_changed(self, val: int) -> None:
         z = val / 100.0
         self._pipeline.settings.zoom = z
-        self.lbl_zoom.setText(self._t("zoom", value=z))
+        self.lbl_zoom_val.setText(f"{z:.2f}×")
 
     def _on_bright_changed(self, val: int) -> None:
         self._pipeline.settings.brightness = val
-        self.lbl_bright.setText(self._t("brightness", value=val))
+        self.lbl_bright_val.setText(f"{val:+d}")
 
     def _on_contrast_changed(self, val: int) -> None:
         c = val / 100.0
         self._pipeline.settings.contrast = c
-        self.lbl_contrast.setText(self._t("contrast", value=c))
+        self.lbl_contrast_val.setText(f"{c:.2f}")
 
     def _on_iso_selected(self, idx: int) -> None:
         code = self.combo_iso.itemData(idx)
@@ -1127,9 +1528,6 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     def _launch_zadig_helper(self) -> None:
-        self.btn_zadig.setEnabled(False)
-        self.btn_zadig.setText(self._t("btn_zadig_launching"))
-
         def worker():
             try:
                 path = download_and_launch_zadig(self._project_root)
@@ -1171,9 +1569,9 @@ class MainWindow(QMainWindow):
 def launch_gui(project_root: Path) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(__app_name__)
-    app.setStyleSheet(DARK_STYLESHEET)
+    app.setStyleSheet(STUDIO_STYLESHEET)
 
-    icon = _create_app_icon()
+    icon = _create_app_icon(64)
     settings = QSettings("EOS-Webcam-60", "EOS-Webcam-60")
 
     # First-run Step 1: Ask the user to pick English or Italian
