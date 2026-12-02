@@ -73,4 +73,4 @@ Reproduce locally: `.\.venv\Scripts\python scripts/benchmark_impact.py --warmup 
 
 Licensed under **GNU GPL v3.0 or later ([LICENSE](LICENSE))**. All third-party dependencies (*PySide6/Qt, OpenCV, NumPy, PyUSB, libusb-package/libusb, PyInstaller*) are used unmodified; full copyright and license notices are in **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** (also inside the app under *Settings → View Third-Party Licenses*).
 
-*Canon, EOS, and Rebel are registered trademarks of Canon Inc. OBS and OBS Studio are trademarks of Wizards of OBS, LLC. This project is independent and not affiliated with Canon Inc.*
+*Canon, EOS, and Rebel are registered trademarks of Canon Inc. AMD, Ryzen, Radeon, and FidelityFX are trademarks of Advanced Micro Devices, Inc. OBS and OBS Studio are trademarks of Wizards of OBS, LLC. This project is independent and not affiliated with Canon Inc. or AMD.*
