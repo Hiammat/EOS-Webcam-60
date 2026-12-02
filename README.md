@@ -1,6 +1,6 @@
 # EOS Webcam 60
 
-**100% open-source Canon EOS USB Live View → 60 FPS Virtual Webcam** for **Discord, Google Meet, Zoom, Teams, and OBS** — built and tested on the **Canon EOS 1100D (Rebel T3)** with **0% GPU gaming modes**, bilingual **English / Italian UI**, and standalone Windows `.exe` builds.
+**100% open-source Canon EOS USB Live View → 60 FPS Virtual Webcam** for **Discord, Google Meet, Zoom, Teams, and OBS** — built and tested on the **Canon EOS 1100D (Rebel T3)** with **0.00% GPU gaming modes**, bilingual **English / Italian studio UI**, and standalone Windows `.exe` builds.
 
 > Zero proprietary Canon EDSDK DLLs. Pure open-source USB PTP (`pyusb` + `libusb`), decoupled 3-thread 60 FPS motion synthesis, and clean-room OBS Virtual Camera IPC output.
 
@@ -8,16 +8,19 @@
 
 ## Why This Exists
 
-Older Canon EOS DSLRs (like the **EOS 1100D / DIGIC 4**) natively stream Live View over USB 2.0 at **`1056 × 704` @ ~25–30 FPS** (a hardware limit of the camera's processor and USB 2.0 PTP polling). Official utilities either dropped support for older bodies or put higher quality behind a paid subscription.
+Older Canon EOS DSLRs (like the **EOS 1100D / DIGIC 4**) natively stream Live View over USB 2.0 at **`1056 × 704` @ ~30 FPS** (a hardware limit of the camera's processor and USB 2.0 PTP polling). Official utilities either dropped support for older bodies or put higher quality behind a paid subscription.
 
-**EOS Webcam 60** talks directly to the camera over open-source USB PTP, keeps Live View awake indefinitely, and outputs a locked **60.0 FPS 16:9 (720p / 1080p)** virtual webcam stream engineered to **keep your GPU free while gaming**:
+**EOS Webcam 60** talks directly to the camera over open-source USB PTP, keeps Live View awake indefinitely, and outputs a locked **60.0 FPS 16:9 (720p / 1080p)** virtual webcam stream engineered to **keep your GPU completely free while gaming**:
 
-| Mode | GPU Usage | CPU Usage | Best For |
-| :--- | :---: | :---: | :--- |
-| **Gaming / Eco** | **0%** | ~1–2% | Heavy gaming + Discord, lowest latency |
-| **Smooth 60 FPS CPU (DIS Flow)** | **0%** | ~5–8% | **Smooth 60 FPS even while gaming** (100% GPU free) |
-| **Soft Blend 60 FPS** | **0%** | ~2–3% | Gentle motion smoothing with minimal CPU |
-| **Ultra Smooth 60 FPS AI (DirectML)** | ~2–4% | ~2% | Video calls & interviews *(optional RIFE ONNX model)* |
+| Mode | Resolution | App GPU % | App CPU % (Avg / Peak) | RAM | Best For |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Gaming / Eco** | `1280×720` | **0.00%** | **5.5%** / 6.9% | 63 MB | Competitive / CPU-heavy gaming + Discord, lowest latency |
+| **Soft Blend 60 FPS** | `1280×720` | **0.00%** | **6.0%** / 8.9% | 66 MB | Smooth motion with almost identical CPU cost to Eco |
+| **Smooth 60 FPS CPU (DIS Flow)** | `1280×720` | **0.00%** | **16.4%** / 20.2% | 95 MB | True motion-interpolated 60 FPS with 100% free GPU |
+| **Smooth 60 FPS CPU (DIS Flow)** | `1920×1080` | **0.00%** | **20.3%** / 25.2% | 156 MB | Full HD 60 FPS calls & streams with 100% free GPU |
+| **Ultra Smooth AI (DirectML)** | `1280×720` | Optional GPU | Low CPU | — | Video calls & interviews *(optional RIFE ONNX model)* |
+
+*Numbers above are real per-process measurements under an active OCCT 3D Adaptive + multi-core CPU gaming load on a Ryzen 7 7800X3D & Radeon RX 7900 XT — see [Benchmarks & Resource Impact](#benchmarks--resource-impact) below.*
 
 ---
 
@@ -29,9 +32,34 @@ Older Canon EOS DSLRs (like the **EOS 1100D / DIGIC 4**) natively stream Live Vi
 * **No 30-Minute Shutoff**: Periodic `KeepDeviceOn` (`0x911D`) pings prevent camera auto-sleep *(also recommended: set Auto Power Off → Off in your camera menu)*.
 * **Camera LCD Off by Default**: Routes EVF directly to PC (`0x02`) to reduce sensor heat and battery drain.
 * **Repeatable Live View Autofocus & Manual Focus**: Non-blocking Live View AF (`0x9154` + `0x9160`) plus 2×2 Fast/Fine manual focus nudge buttons.
-* **Bilingual UI (English & Italian)** with first-run language picker, first-run Zadig driver setup guide, and live flag dropdown in settings.
+* **Studio Dark UI (English & Italian)**: Streamlined 2-card inspector (*Framing & Image* + *Canon EOS Controls*), dedicated Settings dialog with UK/Italian flag selector, and a built-in first-run Zadig setup guide.
 * **Configurable Minimize-to-Tray**: Choose whether closing the window quits cleanly or keeps streaming quietly in the system tray.
 * **Standalone Windows `.exe`**: Ready to download from [Releases](https://github.com/Hiammat/EOS-Webcam-60/releases) or build locally in one command.
+
+---
+
+## Benchmarks & Resource Impact
+
+Measured with a live **Canon EOS 1100D** streaming over USB 2.0 (WinUSB) to **OBS Virtual Camera** while simulating a realistic gaming workload (**OCCT 3D Adaptive** GPU load + multi-core CPU game-tick workers):
+
+| Scenario | Resolution | App GPU % | App CPU % (Avg / Peak) | App RAM | USB Native FPS | Output FPS (Avg / Min) | System GPU 3D % |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Baseline (OCCT + Game CPU Load)** | — | — | — | — | — | — | 83.5% |
+| **Gaming / Eco** | `1280×720` | **0.00%** | 5.5% / 6.9% | 63 MB | 30.0 fps | **60.0** / 60.0 fps | 83.8% |
+| **Soft Blend 60 FPS** | `1280×720` | **0.00%** | 6.0% / 8.9% | 66 MB | 30.0 fps | **60.0** / 60.0 fps | 83.4% |
+| **Smooth 60 FPS CPU · DIS Flow** | `1280×720` | **0.00%** | 16.4% / 20.2% | 95 MB | 30.0 fps | **60.0** / 60.0 fps | 85.0% |
+| **Smooth 60 FPS CPU · DIS Flow** | `1920×1080` | **0.00%** | 20.3% / 25.2% | 156 MB | 30.0 fps | **60.0** / 59.1 fps | 85.0% |
+
+### Test Bench & Methodology
+* **Hardware**: AMD Ryzen 7 7800X3D (8C/16T) · AMD Radeon RX 7900 XT (Driver `32.0.31041.1004`) · 32 GB RAM · Windows 11 Pro (`26200`) · Canon EOS 1100D (USB 2.0 WinUSB).
+* **Simulated Gaming Load**: **OCCT 3D Adaptive** (~83–85% sustained 3D GPU load) + **6 worker processes** (`duty=0.75`, ~51.5% baseline system CPU) simulating game-engine CPU activity alongside the GPU workload.
+* **Measurement Protocol**: 8 s warm-up + 35 s continuous sampling per phase in an isolated capture + virtual camera process (equivalent to minimizing the app to the system tray while gaming). CPU % and RAM were collected via `psutil` (normalized to total logical threads to match Windows Task Manager); per-process GPU % was collected via Windows `\GPU Engine(pid_<PID>_*)\Utilization Percentage`.
+* **Note on Preview Window**: Keeping the GUI preview window open on screen adds a small (~0.5–1%) Windows Desktop Window Manager (DWM) compositor cost; minimizing EOS Webcam 60 to the system tray during gaming keeps app GPU usage at **0.00%**.
+* **Reproduce on Your PC**:
+  ```powershell
+  # Start OCCT -> 3D Adaptive (Steady ~80%), then run:
+  .\.venv\Scripts\python scripts/benchmark_impact.py --warmup 8 --duration 35
+  ```
 
 ---
 
@@ -50,7 +78,7 @@ Older Canon EOS DSLRs (like the **EOS 1100D / DIGIC 4**) natively stream Live Vi
 1. Download **`EOS-Webcam-60.exe`** from the latest [GitHub Release](https://github.com/Hiammat/EOS-Webcam-60/releases).
 2. Double-click `EOS-Webcam-60.exe`.
 3. Follow the built-in first-run language selector and **Zadig WinUSB** setup guide.
-4. Click **Virtual Camera: ON** and select **OBS Virtual Camera** in Discord, Google Meet, or Zoom.
+4. Click **Virtual Cam: LIVE** and select **OBS Virtual Camera** in Discord, Google Meet, or Zoom.
 
 ### Option B — Run From Source
 
@@ -89,12 +117,12 @@ This builds a self-contained single executable at **`dist\EOS-Webcam-60.exe`** (
 .\.venv\Scripts\pip install -r requirements-ai.txt
 ```
 
-Place a compatible RIFE ONNX model at `models/rife.onnx` and select **Ultra Smooth 60 FPS AI (DirectML GPU)** in the app.
+Place a compatible RIFE ONNX model at `models/rife.onnx` and select **Ultra Smooth AI (DirectML)** in the app.
 
 ---
 
 ## Notes on Hardware Limits & Autofocus
-* **USB Native FPS vs Output FPS**: On DIGIC 4 cameras like the EOS 1100D, the camera physically delivers ~25–30 real JPEG frames/second over USB 2.0 (shown in **USB Native**). EOS Webcam 60 synthesizes a steady **60.0 FPS** stream on **Output**.
+* **USB Native FPS vs Output FPS**: On DIGIC 4 cameras like the EOS 1100D, the camera physically delivers ~30 real JPEG frames/second over USB 2.0 (shown in **USB NATIVE**). EOS Webcam 60 synthesizes a steady **60.0 FPS** stream on **OUTPUT**.
 * **Live View Autofocus**: Older Canon DSLRs use contrast-detect AF during Live View, which needs decent subject lighting/contrast and takes ~1.5–2.2s to sweep and lock. Make sure your lens switch is set to **AF**, or use the **Near / Far (Fast & Fine)** manual focus buttons for instant focus at desk distance.
 
 ---
@@ -103,7 +131,7 @@ Place a compatible RIFE ONNX model at `models/rife.onnx` and select **Ultra Smoo
 
 This project is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)** — see [LICENSE](LICENSE).
 
-All third-party open-source dependencies are used **unmodified** from their upstream releases and are fully documented with copyright notices and license links in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (also accessible inside the app via **About & Licenses**):
+All third-party open-source dependencies are used **unmodified** from their upstream releases and are fully documented with copyright notices and license links in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (also accessible inside the app via **Settings → View Third-Party Licenses**):
 
 * **PySide6 / shiboken6 (Qt for Python)** — LGPL-3.0-only / GPL-3.0-only (The Qt Company Ltd.)
 * **OpenCV (`opencv-python`)** — Apache-2.0 (OpenCV Team)

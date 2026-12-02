@@ -13,6 +13,7 @@ dist/
 # Models & local runtime artifacts
 models/*.onnx
 tools/
+benchmark_results.json
 *.log
 
 # IDE / OS
